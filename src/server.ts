@@ -58,6 +58,10 @@ async function handleApiRequest(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/")) return null;
 
+  if (url.pathname === "/api/ping" && (request.method === "GET" || request.method === "HEAD")) {
+    return jsonResponse({ ok: true, ts: Date.now() }, 200);
+  }
+
   if (url.pathname === "/api/health" && request.method === "GET") {
     const { getBackendStatusServer } = await import("./lib/content.server");
     const status = await getBackendStatusServer();
@@ -69,7 +73,7 @@ async function handleApiRequest(request: Request): Promise<Response | null> {
     if (request.method === "GET") {
       try {
         const data = await getSiteContentServer();
-        return jsonResponse(data, 200);
+        return jsonResponse(data, data.ok ? 200 : 503);
       } catch (err) {
         return jsonResponse(
           {

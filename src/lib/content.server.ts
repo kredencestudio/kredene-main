@@ -30,38 +30,71 @@ function isValidSiteContentPayload(raw: unknown): raw is Partial<SiteContent> {
   return REQUIRED_KEYS.every((key) => record[key] !== undefined && record[key] !== null);
 }
 
-export async function getSiteContentServer(): Promise<{
-  content: SiteContent;
-  source: "mongodb";
-  updatedAt: string | null;
-  status: MongoBackendStatus;
-}> {
+export type SiteContentServerResult =
+  | {
+      ok: true;
+      content: SiteContent;
+      source: "mongodb";
+      updatedAt: string | null;
+      status: MongoBackendStatus;
+    }
+  | {
+      ok: false;
+      source: "disconnected";
+      error: string;
+      status: MongoBackendStatus;
+    };
+
+export async function getSiteContentServer(): Promise<SiteContentServerResult> {
   const { collection, status } = await getSiteContentCollection();
   if (!collection) {
-    throw new Error(
-      status.error || "MongoDB is not connected. Set MONGODB_URI and ensure MongoDB is running.",
-    );
+    return {
+      ok: false,
+      source: "disconnected",
+      error:
+        status.error || "MongoDB is not connected. Set MONGODB_URI and ensure MongoDB is running.",
+      status,
+    };
   }
 
-  const existing = await collection.findOne({ _id: CONTENT_DOC_ID });
-  if (!existing || !existing.data) {
-    throw new Error('Site content document "studio_main" not found in MongoDB.');
+  try {
+    const existing = await collection.findOne({ _id: CONTENT_DOC_ID });
+    if (!existing || !existing.data) {
+      return {
+        ok: false,
+        source: "disconnected",
+        error: 'Site content document "studio_main" not found in MongoDB.',
+        status,
+      };
+    }
+
+    const merged = mergeSiteContentWithDefaults(existing.data);
+    const updatedIso =
+      existing.updatedAt instanceof Date
+        ? existing.updatedAt.toISOString()
+        : typeof existing.updatedAt === "string"
+          ? existing.updatedAt
+          : null;
+
+    return {
+      ok: true,
+      content: merged,
+      source: "mongodb",
+      updatedAt: updatedIso,
+      status,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      source: "disconnected",
+      error: err instanceof Error ? err.message : "Failed to fetch site content from MongoDB.",
+      status: {
+        ...status,
+        connected: false,
+        error: err instanceof Error ? err.message : "Failed to fetch site content from MongoDB.",
+      },
+    };
   }
-
-  const merged = mergeSiteContentWithDefaults(existing.data);
-  const updatedIso =
-    existing.updatedAt instanceof Date
-      ? existing.updatedAt.toISOString()
-      : typeof existing.updatedAt === "string"
-        ? existing.updatedAt
-        : null;
-
-  return {
-    content: merged,
-    source: "mongodb",
-    updatedAt: updatedIso,
-    status,
-  };
 }
 
 export async function saveSiteContentServer(

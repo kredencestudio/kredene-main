@@ -811,6 +811,10 @@ export function useSiteContent() {
       .then((res) => {
         if (!active) return;
         setBackendStatus(res.status);
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
         setServerSiteContentCache(res);
         setContent(res.content);
         setIsLoaded(true);

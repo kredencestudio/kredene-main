@@ -78,6 +78,26 @@ export const Route = createFileRoute("/admin")({
     return { auth, contentPayload, cloudinaryStatus };
   },
   component: AdminRouteGate,
+  errorComponent: ({ error, reset }) => (
+    <div className="grid min-h-screen place-items-center bg-[#181818] px-6 text-paper">
+      <div className="w-full max-w-md border-2 border-teal bg-[#242424] p-8 text-center shadow-2xl">
+        <span className="inline-block bg-teal px-3 py-1 font-mono text-[10px] font-bold tracking-[0.22em] text-charcoal uppercase">
+          Backend Offline
+        </span>
+        <h1 className="mt-5 font-display text-3xl uppercase">Database Not Connected</h1>
+        <p className="mt-3 font-mono text-xs leading-relaxed text-paper/70">
+          {error instanceof Error ? error.message : "Failed to connect to the backend."}
+        </p>
+        <button
+          type="button"
+          onClick={reset}
+          className="mt-6 inline-flex cursor-pointer items-center justify-center bg-teal px-5 py-2.5 font-mono text-xs font-bold tracking-[0.18em] text-charcoal uppercase"
+        >
+          Retry Connection
+        </button>
+      </div>
+    </div>
+  ),
   head: () => ({
     meta: [{ title: "Kredence Studio — Complete Admin Content Manager" }],
   }),
@@ -527,14 +547,37 @@ function AdminLockScreen({
 
 function AdminRouteGate() {
   const { auth, contentPayload, cloudinaryStatus } = Route.useLoaderData();
-  setServerSiteContentCache(contentPayload);
-
   const router = useRouter();
   const [authenticated, setAuthenticated] = useState(auth.authenticated);
 
   useEffect(() => {
     setAuthenticated(auth.authenticated);
   }, [auth.authenticated]);
+
+  if (!contentPayload.ok) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#181818] px-6 text-paper">
+        <div className="w-full max-w-md border-2 border-teal bg-[#242424] p-8 text-center shadow-2xl">
+          <span className="inline-block bg-teal px-3 py-1 font-mono text-[10px] font-bold tracking-[0.22em] text-charcoal uppercase">
+            Backend Offline
+          </span>
+          <h1 className="mt-5 font-display text-3xl uppercase">Database Not Connected</h1>
+          <p className="mt-3 font-mono text-xs leading-relaxed text-paper/70">
+            {contentPayload.error}
+          </p>
+          <button
+            type="button"
+            onClick={() => void router.invalidate()}
+            className="mt-6 inline-flex cursor-pointer items-center justify-center bg-teal px-5 py-2.5 font-mono text-xs font-bold tracking-[0.18em] text-charcoal uppercase"
+          >
+            Retry Connection
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  setServerSiteContentCache(contentPayload);
 
   const handleUnlocked = async () => {
     setAuthenticated(true);
