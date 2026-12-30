@@ -1,3 +1,4 @@
+import { MongoClient, type Collection } from "mongodb";
 import { readServerEnv } from "./admin-auth.server";
 
 export interface MongoBackendStatus {
@@ -14,31 +15,8 @@ export interface SiteContentDocument {
   updatedAt: Date;
 }
 
-interface MongoCollectionLike<T> {
-  findOne: (filter: Record<string, unknown>) => Promise<T | null>;
-  updateOne: (
-    filter: Record<string, unknown>,
-    update: Record<string, unknown>,
-    options?: { upsert?: boolean },
-  ) => Promise<unknown>;
-}
-
-interface MongoDbLike {
-  command: (cmd: Record<string, unknown>) => Promise<unknown>;
-  collection: <T>(name: string) => MongoCollectionLike<T>;
-}
-
-interface MongoClientLike {
-  connect: () => Promise<MongoClientLike>;
-  db: (name: string) => MongoDbLike;
-}
-
-type MongoModule = {
-  MongoClient: new (uri: string, options?: Record<string, unknown>) => MongoClientLike;
-};
-
 declare global {
-  var __kredenceMongoClientPromise: Promise<MongoClientLike> | undefined;
+  var __kredenceMongoClientPromise: Promise<MongoClient> | undefined;
   var __kredenceMongoUri: string | undefined;
 }
 
@@ -57,21 +35,8 @@ function getMongoConfig() {
   return { uri, dbName };
 }
 
-async function loadMongoModule(): Promise<MongoModule | null> {
-  try {
-    const pkg = "mongodb";
-    const mod = (await import(/* @vite-ignore */ pkg)) as Partial<MongoModule>;
-    if (typeof mod?.MongoClient !== "function") {
-      return null;
-    }
-    return mod as MongoModule;
-  } catch {
-    return null;
-  }
-}
-
 async function getConnectedClient(): Promise<{
-  client: MongoClientLike | null;
+  client: MongoClient | null;
   status: MongoBackendStatus;
 }> {
   const { uri, dbName } = getMongoConfig();
@@ -87,23 +52,9 @@ async function getConnectedClient(): Promise<{
     };
   }
 
-  const mod = await loadMongoModule();
-  if (!mod) {
-    return {
-      client: null,
-      status: {
-        configured: true,
-        driverInstalled: false,
-        connected: false,
-        database: dbName,
-        error: "Run `npm install mongodb` to enable MongoDB connection.",
-      },
-    };
-  }
-
   try {
     if (!globalThis.__kredenceMongoClientPromise || globalThis.__kredenceMongoUri !== uri) {
-      const client = new mod.MongoClient(uri, {
+      const client = new MongoClient(uri, {
         serverSelectionTimeoutMS: 5000,
         connectTimeoutMS: 5000,
         maxPoolSize: 10,
@@ -157,7 +108,7 @@ export async function getMongoStatus(): Promise<MongoBackendStatus> {
 }
 
 export async function getSiteContentCollection(): Promise<{
-  collection: MongoCollectionLike<SiteContentDocument> | null;
+  collection: Collection<SiteContentDocument> | null;
   status: MongoBackendStatus;
 }> {
   const { client, status } = await getConnectedClient();
@@ -169,4 +120,3 @@ export async function getSiteContentCollection(): Promise<{
     status,
   };
 }
-
