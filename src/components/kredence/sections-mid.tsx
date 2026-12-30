@@ -1811,7 +1811,7 @@ export function Industries() {
                 <ArrowUpRight className="text-teal group-hover:text-charcoal size-4 transition-transform duration-300 group-hover:rotate-45" />
               </div>
               <span className="font-display mt-3 block text-2xl leading-none tracking-tight uppercase sm:text-3xl">
-                Your Industry Next
+                {content.industriesCtaTitle || "Your Industry Next"}
               </span>
             </a>
           </Reveal>

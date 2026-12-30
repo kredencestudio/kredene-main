@@ -290,7 +290,7 @@ export function Services() {
   const sectionRef = useRef<HTMLElement>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [inView, setInView] = useState(false);
-  const [popped, setPopped] = useState(false);
+  const [popped, setPopped] = useState(true);
   const [hoveredId, setHovered] = useState<string | null>(null);
   const [selectedId, setSelected] = useState<string | null>(null);
 
@@ -310,7 +310,7 @@ export function Services() {
         if (e.intersectionRatio >= 0.12) setInView(true);
         else if (!e.isIntersecting) {
           setInView(false);
-          setPopped(false);
+          setPopped(true);
         }
       },
       { threshold: [0, 0.12] },
@@ -474,8 +474,8 @@ export function Services() {
                   setPopped((p) => !p);
                   setSelected(null);
                 }}
-                data-cursor={popped ? "Snap into place" : "Pop piece out"}
-                style={{ transform: popped ? "translate(20px,-22px) rotate(8deg)" : "none" }}
+                data-cursor={popped ? "Click to fit piece" : "Pop piece out"}
+                style={{ transform: popped ? "translateY(-10px) scale(1.05)" : "none" }}
                 className={cn(
                   "focus-visible:outline-teal absolute inset-0 cursor-pointer transition-transform duration-700 focus-visible:outline-2 motion-reduce:transition-none",
                   SPRING,
@@ -494,7 +494,6 @@ export function Services() {
                     draggable={false}
                     className="relative h-auto w-[78%] max-w-[16rem] object-contain select-none"
                   />
-            
                 </span>
               </button>
             </Tile>
@@ -574,17 +573,35 @@ export function Services() {
         {/* Mobile: vertical interlocking stack */}
         <div className="md:hidden">
           <div className="relative z-20">
-            <MobilePiece top={0} bottom={1} fill={INK} stroke={TEAL}>
-              <img
-                src="/logo_white.png"
-                alt={brand}
-                draggable={false}
-                className="mx-auto h-auto w-56 max-w-[78%] object-contain select-none"
-              />
-              <p className="font-mono text-teal mt-2.5 text-center text-[10px] font-bold tracking-[0.2em] uppercase">
-                Let&apos;s put the pieces together
-              </p>
-            </MobilePiece>
+            <button
+              type="button"
+              aria-pressed={popped}
+              aria-label={popped ? "Snap the center piece into place" : "Pop the center piece out"}
+              onClick={() => {
+                setPopped((p) => !p);
+                setSelected(null);
+              }}
+              style={{
+                transform: popped ? "translateY(-8px) scale(1.03)" : "none",
+              }}
+              className={cn(
+                "block w-full cursor-pointer text-left transition-[transform,filter] duration-500 focus:outline-none motion-reduce:transition-none",
+                popped && "drop-shadow-[0_16px_22px_rgba(54,54,54,0.28)]",
+                SPRING,
+              )}
+            >
+              <MobilePiece top={0} bottom={1} fill={INK} stroke={TEAL}>
+                <img
+                  src="/logo_white.png"
+                  alt={brand}
+                  draggable={false}
+                  className="mx-auto h-auto w-56 max-w-[78%] object-contain select-none"
+                />
+                <p className="font-mono text-teal mt-2.5 text-center text-[10px] font-bold tracking-[0.2em] uppercase">
+                  {popped ? "Tap to fit piece" : "Let's put the pieces together"}
+                </p>
+              </MobilePiece>
+            </button>
           </div>
           {services.items.map((s, i) => {
             const Icon = ICONS[s.iconName] || Sparkles;

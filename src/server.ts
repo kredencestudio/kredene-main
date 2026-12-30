@@ -67,8 +67,19 @@ async function handleApiRequest(request: Request): Promise<Response | null> {
   if (url.pathname === "/api/content") {
     const { getSiteContentServer, saveSiteContentServer } = await import("./lib/content.server");
     if (request.method === "GET") {
-      const data = await getSiteContentServer();
-      return jsonResponse(data, 200);
+      try {
+        const data = await getSiteContentServer();
+        return jsonResponse(data, 200);
+      } catch (err) {
+        return jsonResponse(
+          {
+            ok: false,
+            error:
+              err instanceof Error ? err.message : "Failed to fetch site content from MongoDB.",
+          },
+          503,
+        );
+      }
     }
     if (request.method === "PUT" || request.method === "POST") {
       let body: unknown;
@@ -81,6 +92,18 @@ async function handleApiRequest(request: Request): Promise<Response | null> {
       const status = res.ok ? 200 : res.error?.includes("session expired") ? 401 : 400;
       return jsonResponse(res, status);
     }
+  }
+
+  if (url.pathname === "/api/cloudinary/status" && request.method === "GET") {
+    const { getCloudinaryStatusServer } = await import("./lib/cloudinary.server");
+    return jsonResponse(getCloudinaryStatusServer(), 200);
+  }
+
+  if (url.pathname === "/api/cloudinary/upload" && request.method === "POST") {
+    const { uploadToCloudinaryServer } = await import("./lib/cloudinary.server");
+    const res = await uploadToCloudinaryServer(request);
+    const status = res.ok ? 200 : res.error?.includes("session expired") ? 401 : 400;
+    return jsonResponse(res, status);
   }
 
   if (url.pathname === "/api/content/reset" && request.method === "POST") {

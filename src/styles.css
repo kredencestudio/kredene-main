@@ -120,15 +120,31 @@
 
 @utility grid-lines {
   background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--charcoal) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--charcoal) 7%, transparent) 1px, transparent 1px);
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--charcoal) 7%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--charcoal) 7%, transparent) 1px,
+      transparent 1px
+    );
   background-size: 64px 64px;
 }
 
 @utility grid-lines-light {
   background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--charcoal) 3%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--charcoal) 3%, transparent) 1px, transparent 1px);
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--charcoal) 3%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--charcoal) 3%, transparent) 1px,
+      transparent 1px
+    );
   background-size: 64px 64px;
 }
 
@@ -213,15 +229,77 @@
 /* ---------- reveal ---------- */
 @utility reveal {
   opacity: 0;
-  transform: translateY(var(--reveal-y, 28px)) scale(0.97) rotate(var(--reveal-rot, -1deg));
+  transform: translateY(var(--reveal-y, 24px)) scale(0.98) rotate(var(--reveal-rot, -1deg));
   transition:
-    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
   &.is-in {
     opacity: 1;
     transform: translateY(0) scale(1) rotate(0deg);
   }
+}
+
+/* ---------- immediate first-paint Hero & text load sync ---------- */
+@keyframes hero-enter-kf {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--hero-y, 14px), 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@utility hero-enter {
+  animation: hero-enter-kf 0.46s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes hero-disc-enter-kf {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.9, 0.9, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@utility hero-disc-enter {
+  animation: hero-disc-enter-kf 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes sunburst-enter-kf {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@utility hero-sunburst-enter {
+  animation: sunburst-enter-kf 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes apple-word-enter-kf {
+  0% {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translate3d(0, 85%, 0);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@utility apple-word-enter {
+  display: inline-block;
+  animation: apple-word-enter-kf 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* ---------- Apple-style masked word reveal & scroll-scrub ---------- */
@@ -236,12 +314,12 @@
 @utility apple-word {
   display: inline-block;
   opacity: 0;
-  filter: blur(7px);
+  filter: blur(4px);
   transform: translate3d(0, var(--apple-y, 110%), 0) scale(0.985);
   transition:
-    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-    filter 0.72s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.46s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.48s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: opacity, filter, transform;
   &.is-in {
     opacity: 1;
@@ -286,8 +364,7 @@
   }
 }
 @utility sunburst-spin {
-  animation: sunburst-spin 48s linear infinite;
-  will-change: transform;
+  animation: sunburst-spin 56s linear 0.45s infinite;
 }
 
 @keyframes marquee-x {
@@ -336,13 +413,7 @@
     #000 90%,
     transparent 100%
   );
-  mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    #000 10%,
-    #000 90%,
-    transparent 100%
-  );
+  mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
 }
 @utility brand-outline-text {
   color: transparent;

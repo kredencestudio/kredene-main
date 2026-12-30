@@ -11,6 +11,11 @@ export const getBackendStatusFn = createServerFn({ method: "GET" }).handler(asyn
   return getBackendStatusServer();
 });
 
+export const getCloudinaryStatusFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { getCloudinaryStatusServer } = await import("./cloudinary.server");
+  return getCloudinaryStatusServer();
+});
+
 export const saveSiteContentFn = createServerFn({ method: "POST" })
   .validator((data: SiteContent) => {
     if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -27,4 +32,3 @@ export const resetSiteContentFn = createServerFn({ method: "POST" }).handler(asy
   const { resetSiteContentServer } = await import("./content.server");
   return resetSiteContentServer();
 });
-

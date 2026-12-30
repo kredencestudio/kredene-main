@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Database,
   Download,
   ExternalLink,
@@ -40,10 +42,12 @@ import {
 import { fetchWebsiteSnapshot } from "@/lib/website-snapshot";
 import {
   getBackendStatusFn,
+  getCloudinaryStatusFn,
   getSiteContentFn,
   resetSiteContentFn,
   saveSiteContentFn,
 } from "@/lib/content-api";
+import type { CloudinaryStatus } from "@/lib/cloudinary.server";
 import {
   DEFAULT_SITE_CONTENT,
   saveSiteContent,
@@ -66,11 +70,12 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin")({
   loader: async () => {
-    const [auth, contentPayload] = await Promise.all([
+    const [auth, contentPayload, cloudinaryStatus] = await Promise.all([
       getAdminAuthStatus(),
       getSiteContentFn(),
+      getCloudinaryStatusFn(),
     ]);
-    return { auth, contentPayload };
+    return { auth, contentPayload, cloudinaryStatus };
   },
   component: AdminRouteGate,
   head: () => ({
@@ -236,6 +241,24 @@ async function readImageFileAsDataUrl(file: File): Promise<string> {
   return compressImageDataUrl(rawDataUrl, { preserveAlpha });
 }
 
+async function uploadMediaToCloudinary(
+  file: File,
+  folder = "kredence",
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("folder", folder);
+  const res = await fetch("/api/cloudinary/upload", {
+    method: "POST",
+    body: form,
+  });
+  const data = (await res.json()) as { ok?: boolean; url?: string; error?: string };
+  if (!res.ok || !data.ok || !data.url) {
+    return { ok: false, error: data.error || `Upload failed (${res.status})` };
+  }
+  return { ok: true, url: data.url };
+}
+
 function PhotoInput({
   label,
   value,
@@ -244,6 +267,7 @@ function PhotoInput({
   helperText,
   previewFit = "cover",
   previewBg = "dark",
+  cloudinaryEnabled = false,
   onNotify,
 }: {
   label: string;
@@ -253,6 +277,7 @@ function PhotoInput({
   helperText?: string;
   previewFit?: "cover" | "contain";
   previewBg?: "dark" | "paper";
+  cloudinaryEnabled?: boolean;
   onNotify?: (msg: string) => void;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -264,10 +289,20 @@ function PhotoInput({
     if (!file) return;
     setUploading(true);
     try {
+      if (cloudinaryEnabled) {
+        const uploaded = await uploadMediaToCloudinary(file, "kredence/media");
+        if (uploaded.ok) {
+          setFailedSrc(null);
+          onChange(uploaded.url);
+          onNotify?.(`Uploaded ${label.toLowerCase()} to Cloudinary`);
+          return;
+        }
+        onNotify?.(`${uploaded.error} — saved compressed copy locally`);
+      }
       const dataUrl = await readImageFileAsDataUrl(file);
       setFailedSrc(null);
       onChange(dataUrl);
-      onNotify?.(`Updated ${label.toLowerCase()}`);
+      onNotify?.(`Updated ${label.toLowerCase()} locally`);
     } catch (err) {
       onNotify?.(err instanceof Error ? err.message : "Could not upload image");
     } finally {
@@ -286,7 +321,17 @@ function PhotoInput({
         <div className="flex items-center gap-1.5">
           <label className="inline-flex cursor-pointer items-center gap-1.5 border border-teal/50 bg-teal/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-teal transition-colors hover:bg-teal hover:text-charcoal">
             <Upload className="size-3" />
-            <span>{uploading ? "Reading..." : value ? "Replace Photo" : "Upload Photo"}</span>
+            <span>
+              {uploading
+                ? cloudinaryEnabled
+                  ? "Uploading..."
+                  : "Reading..."
+                : value
+                  ? "Replace Photo"
+                  : cloudinaryEnabled
+                    ? "Upload (Cloudinary)"
+                    : "Upload Photo"}
+            </span>
             <input
               type="file"
               accept="image/*"
@@ -481,7 +526,7 @@ function AdminLockScreen({
 }
 
 function AdminRouteGate() {
-  const { auth, contentPayload } = Route.useLoaderData();
+  const { auth, contentPayload, cloudinaryStatus } = Route.useLoaderData();
   setServerSiteContentCache(contentPayload);
 
   const router = useRouter();
@@ -511,11 +556,17 @@ function AdminRouteGate() {
     );
   }
 
-  return <AdminPage onLogout={handleLogout} />;
+  return <AdminPage onLogout={handleLogout} cloudinaryStatus={cloudinaryStatus} />;
 }
 
-function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
-  const { content: storedContent, isLoaded, backendStatus, resetToDefaults } = useSiteContent();
+function AdminPage({
+  onLogout,
+  cloudinaryStatus,
+}: {
+  onLogout: () => Promise<void> | void;
+  cloudinaryStatus: CloudinaryStatus;
+}) {
+  const { content: storedContent, isLoaded, backendStatus } = useSiteContent();
   const [draft, setDraft] = useState<SiteContent>(storedContent);
   const [dbStatus, setDbStatus] = useState(backendStatus);
   const [isDirty, setIsDirty] = useState(false);
@@ -525,6 +576,34 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
   const [activeTab, setActiveTab] = useState<AdminTab>("nav-hero");
   const [notification, setNotification] = useState<string | null>(null);
   const [fetchingSiteKey, setFetchingSiteKey] = useState<string | null>(null);
+  const [uploadingReelIndex, setUploadingReelIndex] = useState<number | null>(null);
+  const tabsScrollRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
+  const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
+
+  const syncTabsScroll = () => {
+    const el = tabsScrollRef.current;
+    if (!el) return;
+    setCanScrollTabsLeft(el.scrollLeft > 4);
+    setCanScrollTabsRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    syncTabsScroll();
+    const el = tabsScrollRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(syncTabsScroll);
+    ro.observe(el);
+    window.addEventListener("resize", syncTabsScroll);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", syncTabsScroll);
+    };
+  }, []);
+
+  const scrollTabsBy = (delta: number) => {
+    tabsScrollRef.current?.scrollBy({ left: delta, behavior: "smooth" });
+  };
 
   const content = draft;
   const updateContent = (updater: (prev: SiteContent) => SiteContent) => {
@@ -581,38 +660,27 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
     if (saving) return false;
     setSaving(true);
     try {
-      if (dbStatus?.connected) {
-        const res = await saveSiteContentFn({ data: nextDraft });
-        if (!res.ok) {
-          showNotification(res.error || "Failed to save to MongoDB");
-          return false;
-        }
-        const saved = res.content ?? nextDraft;
-        saveSiteContent(saved);
-        setServerSiteContentCache({
-          content: saved,
-          source: "mongodb",
-          ...(dbStatus ? { status: dbStatus } : {}),
-        });
-        setDraft(saved);
-        setIsDirty(false);
-        setLastSavedAt(
-          new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        );
-        showNotification(notifyLabel || "Saved changes to MongoDB");
-        return true;
+      const res = await saveSiteContentFn({ data: nextDraft });
+      if (!res.ok) {
+        showNotification(res.error || "Failed to save to MongoDB");
+        return false;
       }
-
-      const ok = saveSiteContent(nextDraft);
-      if (!ok) return false;
+      const saved = res.content ?? nextDraft;
+      saveSiteContent(saved);
+      setServerSiteContentCache({
+        content: saved,
+        source: "mongodb",
+        ...(dbStatus ? { status: dbStatus } : {}),
+      });
+      setDraft(saved);
       setIsDirty(false);
       setLastSavedAt(
         new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       );
-      showNotification(notifyLabel || "Saved locally (connect MONGODB_URI for DB sync)");
+      showNotification(notifyLabel || "Saved changes to MongoDB");
       return true;
     } catch {
-      showNotification("Save failed — please verify your connection or session");
+      showNotification("Save failed — please verify your MongoDB connection or session");
       return false;
     } finally {
       setSaving(false);
@@ -1245,36 +1313,29 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
   const handleReset = () => {
     if (
       window.confirm(
-        "Reset all sections back to factory studio defaults? Custom edits will be replaced.",
+        "Reset all sections in MongoDB back to factory studio defaults? Custom edits will be replaced.",
       )
     ) {
-      if (dbStatus?.connected) {
-        setSaving(true);
-        void resetSiteContentFn()
-          .then((res) => {
-            if (!res.ok) {
-              showNotification(res.error || "Failed to reset MongoDB content");
-              return;
-            }
-            const next = res.content ?? DEFAULT_SITE_CONTENT;
-            saveSiteContent(next);
-            setServerSiteContentCache({
-              content: next,
-              source: "mongodb",
-              ...(dbStatus ? { status: dbStatus } : {}),
-            });
-            setDraft(next);
-            setIsDirty(false);
-            showNotification("Reset MongoDB & local studio to defaults");
-          })
-          .catch(() => showNotification("Could not reset MongoDB content"))
-          .finally(() => setSaving(false));
-      } else {
-        resetToDefaults();
-        setDraft(DEFAULT_SITE_CONTENT);
-        setIsDirty(false);
-        showNotification("Reset all sections to defaults");
-      }
+      setSaving(true);
+      void resetSiteContentFn()
+        .then((res) => {
+          if (!res.ok) {
+            showNotification(res.error || "Failed to reset MongoDB content");
+            return;
+          }
+          const next = res.content ?? DEFAULT_SITE_CONTENT;
+          saveSiteContent(next);
+          setServerSiteContentCache({
+            content: next,
+            source: "mongodb",
+            ...(dbStatus ? { status: dbStatus } : {}),
+          });
+          setDraft(next);
+          setIsDirty(false);
+          showNotification("Reset MongoDB studio content to defaults");
+        })
+        .catch(() => showNotification("Could not reset MongoDB content"))
+        .finally(() => setSaving(false));
     }
   };
 
@@ -1358,6 +1419,28 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
               type="button"
               onClick={() => setActiveTab("data")}
               title={
+                cloudinaryStatus.configured
+                  ? `Cloudinary connected (${cloudinaryStatus.cloudName})`
+                  : "Cloudinary credentials not found in .env"
+              }
+              className={cn(
+                "hidden cursor-pointer items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors lg:inline-flex",
+                cloudinaryStatus.configured
+                  ? "border-teal/45 bg-teal/15 text-teal"
+                  : "border-paper/20 bg-[#242424] text-paper/65 hover:border-teal/50 hover:text-paper",
+              )}
+            >
+              <Upload className="size-3" />
+              <span>
+                {cloudinaryStatus.configured
+                  ? `Cloudinary · ${cloudinaryStatus.cloudName}`
+                  : "Cloudinary Off"}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("data")}
+              title={
                 dbStatus?.connected
                   ? `Connected to MongoDB (${dbStatus.database})`
                   : dbStatus?.error || "Click to inspect MongoDB backend configuration"
@@ -1428,36 +1511,77 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-6 font-mono text-xs scrollbar-none">
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as AdminTab)}
-                className={cn(
-                  "flex items-center gap-2 border-b-2 px-3 py-3 uppercase tracking-wider transition-colors whitespace-nowrap",
-                  isActive
-                    ? "border-teal text-teal font-bold bg-teal/5"
-                    : "border-transparent text-paper/60 hover:text-paper hover:border-paper/30",
-                )}
-              >
-                <Icon className="size-3.5" />
-                <span>{tab.label}</span>
-                {tab.count !== undefined && (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.2 text-[10px]",
-                      isActive ? "bg-teal text-charcoal" : "bg-paper/10 text-paper/60",
-                    )}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="mx-auto flex max-w-7xl items-center gap-1 px-3 sm:px-6">
+          <button
+            type="button"
+            onClick={() => scrollTabsBy(-260)}
+            disabled={!canScrollTabsLeft}
+            aria-label="Scroll tabs left"
+            className="grid size-8 shrink-0 cursor-pointer place-items-center border border-paper/15 bg-[#242424] text-paper/80 transition-colors hover:border-teal hover:text-teal disabled:cursor-not-allowed disabled:opacity-25"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+
+          <div
+            ref={tabsScrollRef}
+            onScroll={syncTabsScroll}
+            onWheel={(e) => {
+              const el = e.currentTarget;
+              if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                el.scrollLeft += e.deltaY;
+              }
+            }}
+            className="flex min-w-0 flex-1 touch-pan-x gap-1 overflow-x-auto scroll-smooth pb-1 font-mono text-xs [scrollbar-color:rgba(100,190,207,0.45)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-teal/40 hover:[&::-webkit-scrollbar-thumb]:bg-teal [&::-webkit-scrollbar-track]:bg-transparent"
+          >
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={(e) => {
+                    setActiveTab(tab.id as AdminTab);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      inline: "center",
+                      block: "nearest",
+                    });
+                  }}
+                  className={cn(
+                    "flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-3 py-3 uppercase tracking-wider transition-colors whitespace-nowrap",
+                    isActive
+                      ? "border-teal text-teal font-bold bg-teal/5"
+                      : "border-transparent text-paper/60 hover:text-paper hover:border-paper/30",
+                  )}
+                >
+                  <Icon className="size-3.5" />
+                  <span>{tab.label}</span>
+                  {tab.count !== undefined && (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.2 text-[10px]",
+                        isActive ? "bg-teal text-charcoal" : "bg-paper/10 text-paper/60",
+                      )}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => scrollTabsBy(260)}
+            disabled={!canScrollTabsRight}
+            aria-label="Scroll tabs right"
+            className="grid size-8 shrink-0 cursor-pointer place-items-center border border-paper/15 bg-[#242424] text-paper/80 transition-colors hover:border-teal hover:text-teal disabled:cursor-not-allowed disabled:opacity-25"
+          >
+            <ChevronRight className="size-4" />
+          </button>
         </div>
       </header>
 
@@ -1819,6 +1943,7 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                         hero: { ...prev.hero, photoImage: val },
                       }))
                     }
+                    cloudinaryEnabled={cloudinaryStatus.configured}
                     onNotify={showNotification}
                   />
                 </div>
@@ -1848,8 +1973,119 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                         hero: { ...prev.hero, reelImage: val },
                       }))
                     }
+                    cloudinaryEnabled={cloudinaryStatus.configured}
                     onNotify={showNotification}
                   />
+                </div>
+              </div>
+
+              <div className="grid gap-6 border-t border-paper/10 pt-6 sm:grid-cols-2">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
+                    Hero Studio Pill Label
+                  </label>
+                  <input
+                    type="text"
+                    value={content.hero.studioLabel ?? "In-House Studio"}
+                    onChange={(e) =>
+                      updateContent((prev) => ({
+                        ...prev,
+                        hero: { ...prev.hero, studioLabel: e.target.value },
+                      }))
+                    }
+                    className="mt-1 w-full border border-paper/20 bg-[#161616] px-3 py-2 font-mono text-xs text-teal focus:border-teal focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
+                      Hero Capability Chips
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateContent((prev) => ({
+                          ...prev,
+                          hero: {
+                            ...prev.hero,
+                            capabilities: [
+                              ...(prev.hero.capabilities ?? [
+                                "Branding",
+                                "Video Editing",
+                                "Social",
+                                "Web Design",
+                                "Campaigns",
+                              ]),
+                              "New Capability",
+                            ],
+                          },
+                        }))
+                      }
+                      className="font-mono text-[10px] uppercase text-teal hover:underline"
+                    >
+                      + Add Chip
+                    </button>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(
+                      content.hero.capabilities ?? [
+                        "Branding",
+                        "Video Editing",
+                        "Social",
+                        "Web Design",
+                        "Campaigns",
+                      ]
+                    ).map((cap, i) => (
+                      <div
+                        key={`cap-${i}`}
+                        className="flex items-center gap-1 border border-paper/20 bg-[#161616] px-2 py-1"
+                      >
+                        <input
+                          type="text"
+                          value={cap}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateContent((prev) => {
+                              const list = [
+                                ...(prev.hero.capabilities ?? [
+                                  "Branding",
+                                  "Video Editing",
+                                  "Social",
+                                  "Web Design",
+                                  "Campaigns",
+                                ]),
+                              ];
+                              list[i] = val;
+                              return { ...prev, hero: { ...prev.hero, capabilities: list } };
+                            });
+                          }}
+                          className="w-28 bg-transparent font-mono text-[11px] text-paper focus:text-teal focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateContent((prev) => {
+                              const list = (
+                                prev.hero.capabilities ?? [
+                                  "Branding",
+                                  "Video Editing",
+                                  "Social",
+                                  "Web Design",
+                                  "Campaigns",
+                                ]
+                              ).filter((_, idx) => idx !== i);
+                              return { ...prev, hero: { ...prev.hero, capabilities: list } };
+                            })
+                          }
+                          className="text-red-400 hover:text-red-300"
+                          title="Remove chip"
+                        >
+                          <Trash2 className="size-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1945,7 +2181,8 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                     about: { ...prev.about, photoImage: val },
                   }))
                 }
-                helperText="Upload a studio photo or paste an image URL to replace the placeholder frame."
+                helperText="Upload a studio photo (uses Cloudinary when configured) or paste an image URL."
+                cloudinaryEnabled={cloudinaryStatus.configured}
                 onNotify={showNotification}
               />
 
@@ -2389,6 +2626,7 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                       value={site.image ?? ""}
                       onChange={(val) => handleUpdateWebsite(index, "image", val)}
                       helperText="Optional screenshot shown inside the browser frame."
+                      cloudinaryEnabled={cloudinaryStatus.configured}
                       onNotify={showNotification}
                     />
                   </div>
@@ -2535,6 +2773,7 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                       onChange={(val) => handleUpdateGraphicField(index, "image", val)}
                       placeholder="/images/statics/astrology.jpg or upload"
                       helperText="When set, displays this photo instead of the Instagram embed."
+                      cloudinaryEnabled={cloudinaryStatus.configured}
                       onNotify={showNotification}
                     />
                   </div>
@@ -2627,14 +2866,61 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                       />
                     </div>
                     <div>
-                      <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
-                        Instagram Reel / Post URL
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
+                          Instagram or Video URL
+                        </label>
+                        {cloudinaryStatus.configured && (
+                          <label className="inline-flex cursor-pointer items-center gap-1 border border-teal/50 bg-teal/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-teal hover:bg-teal hover:text-charcoal">
+                            <Upload className="size-2.5" />
+                            <span>
+                              {uploadingReelIndex === index ? "Uploading..." : "Upload Video"}
+                            </span>
+                            <input
+                              type="file"
+                              accept="video/*,image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = "";
+                                if (!file) return;
+                                setUploadingReelIndex(index);
+                                try {
+                                  const uploaded = await uploadMediaToCloudinary(
+                                    file,
+                                    "kredence/reels",
+                                  );
+                                  if (uploaded.ok) {
+                                    updateContent((prev) => {
+                                      const reels = [...prev.reels];
+                                      const cur = reels[index];
+                                      if (!cur) return prev;
+                                      reels[index] = {
+                                        ...cur,
+                                        link: uploaded.url,
+                                        embedUrl: uploaded.url,
+                                      };
+                                      return { ...prev, reels };
+                                    });
+                                    showNotification("Uploaded reel video to Cloudinary");
+                                  } else {
+                                    showNotification(uploaded.error);
+                                  }
+                                } catch {
+                                  showNotification("Could not upload video");
+                                } finally {
+                                  setUploadingReelIndex(null);
+                                }
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
                       <input
                         type="text"
                         value={reel.link}
                         onChange={(e) => handleUpdateReelUrl(index, e.target.value)}
-                        placeholder="https://www.instagram.com/reel/..."
+                        placeholder="https://www.instagram.com/reel/... or Cloudinary MP4 URL"
                         className="mt-1 w-full border border-paper/20 bg-[#161616] px-3 py-2 font-mono text-xs text-teal focus:border-teal focus:outline-none"
                       />
                     </div>
@@ -2780,6 +3066,7 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                       placeholder="/images/logos/..."
                       previewFit="contain"
                       previewBg="paper"
+                      cloudinaryEnabled={cloudinaryStatus.configured}
                       onNotify={showNotification}
                     />
                   </div>
@@ -2962,6 +3249,23 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                 </div>
               ))}
             </div>
+
+            <div className="border border-paper/10 bg-[#242424] p-4 shadow-lg shadow-black/30">
+              <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
+                Final Grid CTA Card Title
+              </label>
+              <input
+                type="text"
+                value={content.industriesCtaTitle ?? "Your Industry Next"}
+                onChange={(e) =>
+                  updateContent((prev) => ({
+                    ...prev,
+                    industriesCtaTitle: e.target.value,
+                  }))
+                }
+                className="mt-1 w-full max-w-md border border-paper/20 bg-[#161616] px-3 py-2 font-display text-lg text-teal focus:border-teal focus:outline-none"
+              />
+            </div>
           </div>
         )}
 
@@ -2997,52 +3301,6 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                 }))
               }
             />
-
-            {/* MongoDB Backend Status Panel */}
-            <div className="border border-paper/15 bg-[#242424] p-6 shadow-lg shadow-black/30">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <Database className="mt-0.5 size-7 shrink-0 text-teal" />
-                  <div>
-                    <h3 className="font-display text-2xl uppercase">MongoDB Backend Connection</h3>
-                    <p className="mt-1 font-mono text-xs leading-relaxed text-paper/70">
-                      {dbStatus?.connected
-                        ? `Connected to MongoDB database "${dbStatus.database}" (collection: site_content). Edits save directly to MongoDB.`
-                        : dbStatus?.configured && !dbStatus?.driverInstalled
-                          ? "MONGODB_URI is detected, but the `mongodb` npm package is not installed yet. Run `npm install mongodb` and restart the server."
-                          : "Set MONGODB_URI (and optional MONGODB_DB=kredence) in your .env file, install `mongodb`, and restart to persist Admin CMS edits globally."}
-                    </p>
-                    {dbStatus?.error && (
-                      <p className="mt-2 border border-amber-400/35 bg-amber-400/10 px-3 py-1.5 font-mono text-[11px] text-amber-200">
-                        {dbStatus.error}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={checkingDb}
-                    onClick={() => void refreshDbStatus()}
-                    className="inline-flex cursor-pointer items-center gap-1.5 border border-teal/50 bg-teal/15 px-3.5 py-2 font-mono text-xs font-bold uppercase text-teal transition-colors hover:bg-teal hover:text-charcoal disabled:opacity-50"
-                  >
-                    <RefreshCw className={cn("size-3.5", checkingDb && "animate-spin")} />
-                    <span>{checkingDb ? "Checking..." : "Test Connection"}</span>
-                  </button>
-                  {dbStatus?.connected && (
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void persistSiteContent(draft, "Synced current studio content to MongoDB")}
-                      className="inline-flex cursor-pointer items-center gap-1.5 bg-teal px-3.5 py-2 font-mono text-xs font-bold uppercase text-charcoal transition-all hover:brightness-105 disabled:opacity-50"
-                    >
-                      <Save className="size-3.5" />
-                      <span>Push Current Content to DB</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
 
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {content.process.steps.map((st, index) => (
@@ -3254,6 +3512,57 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
             </div>
 
             <div className="border border-paper/10 bg-[#242424] p-6 shadow-lg shadow-black/30 space-y-6">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
+                    Section Eyebrow
+                  </label>
+                  <input
+                    type="text"
+                    value={content.finalCta.eyebrow ?? "Contact · Let's Talk"}
+                    onChange={(e) =>
+                      updateContent((prev) => ({
+                        ...prev,
+                        finalCta: { ...prev.finalCta, eyebrow: e.target.value },
+                      }))
+                    }
+                    className="mt-1 w-full border border-paper/20 bg-[#161616] px-3 py-2 font-mono text-xs text-paper focus:border-teal focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
+                    Quick Brief Card Title
+                  </label>
+                  <input
+                    type="text"
+                    value={content.finalCta.briefTitle ?? "Quick Brief · 30 Sec"}
+                    onChange={(e) =>
+                      updateContent((prev) => ({
+                        ...prev,
+                        finalCta: { ...prev.finalCta, briefTitle: e.target.value },
+                      }))
+                    }
+                    className="mt-1 w-full border border-paper/20 bg-[#161616] px-3 py-2 font-mono text-xs text-paper focus:border-teal focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
+                    Location Stamp Tag
+                  </label>
+                  <input
+                    type="text"
+                    value={content.finalCta.locationTag ?? "Est. Mumbai"}
+                    onChange={(e) =>
+                      updateContent((prev) => ({
+                        ...prev,
+                        finalCta: { ...prev.finalCta, locationTag: e.target.value },
+                      }))
+                    }
+                    className="mt-1 w-full border border-paper/20 bg-[#161616] px-3 py-2 font-mono text-xs text-teal focus:border-teal focus:outline-none"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
                   Big Ghost Headline
@@ -3321,6 +3630,97 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                     placeholder="mailto:kredence.co@gmail.com"
                     className="mt-1 w-full border border-paper/20 bg-[#161616] px-3 py-2 font-mono text-xs text-teal focus:border-teal focus:outline-none"
                   />
+                </div>
+              </div>
+
+              <div className="border-t border-paper/10 pt-5">
+                <div className="flex items-center justify-between">
+                  <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
+                    Quick Brief Scope Pills
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateContent((prev) => ({
+                        ...prev,
+                        finalCta: {
+                          ...prev.finalCta,
+                          briefScopes: [
+                            ...(prev.finalCta.briefScopes ?? [
+                              "Branding & Logo",
+                              "Video Editing",
+                              "Social Media",
+                              "Web Design",
+                              "Campaigns",
+                            ]),
+                            "New Scope",
+                          ],
+                        },
+                      }))
+                    }
+                    className="font-mono text-[10px] uppercase text-teal hover:underline"
+                  >
+                    + Add Scope
+                  </button>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(
+                    content.finalCta.briefScopes ?? [
+                      "Branding & Logo",
+                      "Video Editing",
+                      "Social Media",
+                      "Web Design",
+                      "Campaigns",
+                    ]
+                  ).map((scope, i) => (
+                    <div
+                      key={`scope-${i}`}
+                      className="flex items-center gap-1 border border-paper/20 bg-[#161616] px-2.5 py-1"
+                    >
+                      <input
+                        type="text"
+                        value={scope}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          updateContent((prev) => {
+                            const list = [
+                              ...(prev.finalCta.briefScopes ?? [
+                                "Branding & Logo",
+                                "Video Editing",
+                                "Social Media",
+                                "Web Design",
+                                "Campaigns",
+                              ]),
+                            ];
+                            list[i] = val;
+                            return { ...prev, finalCta: { ...prev.finalCta, briefScopes: list } };
+                          });
+                        }}
+                        className="w-32 bg-transparent font-mono text-[11px] text-paper focus:text-teal focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateContent((prev) => {
+                            const list = (
+                              prev.finalCta.briefScopes ?? [
+                                "Branding & Logo",
+                                "Video Editing",
+                                "Social Media",
+                                "Web Design",
+                                "Campaigns",
+                              ]
+                            ).filter((_, idx) => idx !== i);
+                            return { ...prev, finalCta: { ...prev.finalCta, briefScopes: list } };
+                          })
+                        }
+                        className="text-red-400 hover:text-red-300"
+                        title="Remove scope"
+                      >
+                        <Trash2 className="size-3" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -3419,7 +3819,7 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
               <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-teal">
                 Footer Brand & Copyright
               </h3>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
                     Footer Brand Name
@@ -3434,6 +3834,22 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
                       }))
                     }
                     className="mt-1 w-full border border-paper/20 bg-[#161616] px-3 py-2 font-display text-lg text-paper focus:border-teal focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-widest text-paper/65">
+                    Studio Location Subtitle
+                  </label>
+                  <input
+                    type="text"
+                    value={content.footer.locationNote ?? "Creative Studio · Mumbai"}
+                    onChange={(e) =>
+                      updateContent((prev) => ({
+                        ...prev,
+                        footer: { ...prev.footer, locationNote: e.target.value },
+                      }))
+                    }
+                    className="mt-1 w-full border border-paper/20 bg-[#161616] px-3 py-2 font-mono text-xs text-teal focus:border-teal focus:outline-none"
                   />
                 </div>
                 <div>
@@ -3536,6 +3952,25 @@ function AdminPage({ onLogout }: { onLogout: () => Promise<void> | void }) {
               <p className="mt-1 font-mono text-xs text-paper/60">
                 Download your current site settings to JSON, restore from a file, or reset all sections back to factory defaults.
               </p>
+            </div>
+
+            {/* Cloudinary Media CDN Status Panel */}
+            <div className="border border-paper/15 bg-[#242424] p-6 shadow-lg shadow-black/30">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <Upload className="mt-0.5 size-7 shrink-0 text-teal" />
+                  <div>
+                    <h3 className="font-display text-2xl uppercase">
+                      Cloudinary Media CDN ({cloudinaryStatus.configured ? "Active" : "Not Set"})
+                    </h3>
+                    <p className="mt-1 font-mono text-xs leading-relaxed text-paper/70">
+                      {cloudinaryStatus.configured
+                        ? `Connected to Cloudinary cloud "${cloudinaryStatus.cloudName}". Photos and videos uploaded in Admin are hosted on Cloudinary and lightweight CDN URLs are saved in browser localStorage.`
+                        : "Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to .env to upload photos & videos to Cloudinary instead of storing base64 in localStorage."}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* MongoDB Backend Status Panel */}

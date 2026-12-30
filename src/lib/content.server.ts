@@ -32,64 +32,36 @@ function isValidSiteContentPayload(raw: unknown): raw is Partial<SiteContent> {
 
 export async function getSiteContentServer(): Promise<{
   content: SiteContent;
-  source: "mongodb" | "defaults";
+  source: "mongodb";
   updatedAt: string | null;
   status: MongoBackendStatus;
 }> {
   const { collection, status } = await getSiteContentCollection();
   if (!collection) {
-    return {
-      content: DEFAULT_SITE_CONTENT,
-      source: "defaults",
-      updatedAt: null,
-      status,
-    };
-  }
-
-  try {
-    const existing = await collection.findOne({ _id: CONTENT_DOC_ID });
-    if (existing && existing.data) {
-      const merged = mergeSiteContentWithDefaults(existing.data);
-      const updatedIso =
-        existing.updatedAt instanceof Date
-          ? existing.updatedAt.toISOString()
-          : typeof existing.updatedAt === "string"
-            ? existing.updatedAt
-            : null;
-      return {
-        content: merged,
-        source: "mongodb",
-        updatedAt: updatedIso,
-        status,
-      };
-    }
-
-    // First-time seed into MongoDB so future reads & Admin edits persist
-    const now = new Date();
-    await collection.updateOne(
-      { _id: CONTENT_DOC_ID },
-      { $setOnInsert: { _id: CONTENT_DOC_ID, data: DEFAULT_SITE_CONTENT, updatedAt: now } },
-      { upsert: true },
+    throw new Error(
+      status.error || "MongoDB is not connected. Set MONGODB_URI and ensure MongoDB is running.",
     );
-
-    return {
-      content: DEFAULT_SITE_CONTENT,
-      source: "mongodb",
-      updatedAt: now.toISOString(),
-      status,
-    };
-  } catch (err) {
-    return {
-      content: DEFAULT_SITE_CONTENT,
-      source: "defaults",
-      updatedAt: null,
-      status: {
-        ...status,
-        connected: false,
-        error: err instanceof Error ? err.message : "Failed to read site content from MongoDB.",
-      },
-    };
   }
+
+  const existing = await collection.findOne({ _id: CONTENT_DOC_ID });
+  if (!existing || !existing.data) {
+    throw new Error('Site content document "studio_main" not found in MongoDB.');
+  }
+
+  const merged = mergeSiteContentWithDefaults(existing.data);
+  const updatedIso =
+    existing.updatedAt instanceof Date
+      ? existing.updatedAt.toISOString()
+      : typeof existing.updatedAt === "string"
+        ? existing.updatedAt
+        : null;
+
+  return {
+    content: merged,
+    source: "mongodb",
+    updatedAt: updatedIso,
+    status,
+  };
 }
 
 export async function saveSiteContentServer(

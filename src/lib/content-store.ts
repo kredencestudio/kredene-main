@@ -17,6 +17,7 @@ export interface NavContent {
 
 export interface HeroContent {
   badge: string;
+  studioLabel?: string;
   titleLine1: string;
   titleLine2: string;
   humorHighlight: string;
@@ -27,6 +28,7 @@ export interface HeroContent {
   primaryCtaHref: string;
   secondaryCtaText: string;
   secondaryCtaHref: string;
+  capabilities?: string[];
   photoTag: string;
   photoImage: string;
   reelTag: string;
@@ -141,10 +143,14 @@ export interface TestimonialsContent {
 }
 
 export interface FinalCtaContent {
+  eyebrow?: string;
   headline: string;
   description: string;
   buttonText: string;
   buttonLink: string;
+  briefTitle?: string;
+  locationTag?: string;
+  briefScopes?: string[];
 }
 
 export interface ContactInfo {
@@ -162,6 +168,7 @@ export interface FooterColumn {
 
 export interface FooterContent {
   brandName: string;
+  locationNote?: string;
   summary: string;
   copyright: string;
   columns: FooterColumn[];
@@ -182,6 +189,7 @@ export interface SiteContent {
   brands: BrandsContent;
   industriesHeader: SectionHeaderInfo;
   industries: string[];
+  industriesCtaTitle?: string;
   process: ProcessContent;
   testimonials: TestimonialsContent;
   finalCta: FinalCtaContent;
@@ -204,6 +212,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   hero: {
     badge: "Multidisciplinary Creative Studio · Est. Mumbai",
+    studioLabel: "In-House Studio",
     titleLine1: "MARKETING",
     titleLine2: "WITHOUT",
     humorHighlight: "HUMOR",
@@ -215,6 +224,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     primaryCtaHref: "#work",
     secondaryCtaText: "What We Do",
     secondaryCtaHref: "#services",
+    capabilities: ["Branding", "Video Editing", "Social", "Web Design", "Campaigns"],
     photoTag: "shoot_01.jpg",
     photoImage: "/images/hero-shoot.jpg",
     reelTag: "edit_v3.mp4",
@@ -640,11 +650,15 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
   },
   finalCta: {
+    eyebrow: "Contact · Let's Talk",
     headline: "WHAT ARE YOU BUILDING?",
     description:
       "Bring us a launch, a rebrand, a backlog of unedited footage — or just a rough idea and a deadline.",
     buttonText: "Start a conversation",
     buttonLink: "mailto:kredence.co@gmail.com",
+    briefTitle: "Quick Brief · 30 Sec",
+    locationTag: "Est. Mumbai",
+    briefScopes: ["Branding & Logo", "Video Editing", "Social Media", "Web Design", "Campaigns"],
   },
   contact: {
     email: "kredence.co@gmail.com",
@@ -655,6 +669,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   footer: {
     brandName: "kredence",
+    locationNote: "Creative Studio · Mumbai",
     summary:
       "A multidisciplinary creative studio — branding, digital, content, video and marketing under one roof.",
     copyright: "© 2026 Kredence Studio · All rights reserved",
@@ -666,9 +681,6 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
   },
 };
-
-const STORAGE_KEY = "kredence_studio_content_v2";
-const LEGACY_STORAGE_KEY = "kredence_studio_content_v1";
 
 export function parseInstagramUrl(rawUrl: string): {
   id: string;
@@ -751,146 +763,30 @@ export function mergeSiteContentWithDefaults(stored: unknown): SiteContent {
 }
 
 let serverCachedContent: SiteContent | null = null;
-let serverCachedSource: "mongodb" | "defaults" = "defaults";
 let serverCachedStatus: MongoBackendStatus | null = null;
 
 export function setServerSiteContentCache(payload: {
   content: SiteContent;
-  source: "mongodb" | "defaults";
+  source: "mongodb";
   status?: MongoBackendStatus;
 }) {
   serverCachedContent = payload.content;
-  serverCachedSource = payload.source;
   serverCachedStatus = payload.status ?? null;
-  if (typeof window !== "undefined" && payload.source === "mongodb") {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload.content));
-    } catch {
-      // Ignore quota errors while mirroring remote cache locally
-    }
-  }
-}
-
-export function getStoredSiteContent(): SiteContent {
-  if (typeof window === "undefined") return DEFAULT_SITE_CONTENT;
-  try {
-    let stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored) {
-      // Check legacy key
-      stored = localStorage.getItem(LEGACY_STORAGE_KEY);
-    }
-    if (!stored) return DEFAULT_SITE_CONTENT;
-    const parsed = JSON.parse(stored);
-    const merged = deepMergeDefaults(DEFAULT_SITE_CONTENT, parsed);
-    const backfills: Array<{
-      key: string;
-      apply: (target: SiteContent) => boolean;
-    }> = [
-      {
-        key: "kredence_hero_defaults_v1",
-        apply: (target) => {
-          let changed = false;
-          if (!target.hero.photoImage) {
-            target.hero.photoImage = DEFAULT_SITE_CONTENT.hero.photoImage;
-            changed = true;
-          }
-          if (!target.hero.reelImage) {
-            target.hero.reelImage = DEFAULT_SITE_CONTENT.hero.reelImage;
-            changed = true;
-          }
-          return changed;
-        },
-      },
-      {
-        key: "kredence_about_photo_v1",
-        apply: (target) => {
-          if (!target.about.photoImage) {
-            target.about.photoImage = DEFAULT_SITE_CONTENT.about.photoImage;
-            return true;
-          }
-          return false;
-        },
-      },
-      {
-        key: "kredence_site_shots_v1",
-        apply: (target) => {
-          const defaultShotById = new Map(
-            DEFAULT_SITE_CONTENT.sites
-              .filter((s) => s.image)
-              .map((s) => [s.id, s.image as string]),
-          );
-          let changed = false;
-          for (const site of target.sites) {
-            const shot = defaultShotById.get(site.id);
-            if (shot && !site.image) {
-              site.image = shot;
-              changed = true;
-            }
-          }
-          return changed;
-        },
-      },
-      {
-        key: "kredence_testimonials_v1",
-        apply: (target) => {
-          const isPlaceholderOnly =
-            target.testimonials.quotes.length === 0 ||
-            target.testimonials.quotes.every((item) => item.n === "Client Name");
-          if (isPlaceholderOnly) {
-            target.testimonials.quotes = DEFAULT_SITE_CONTENT.testimonials.quotes;
-            return true;
-          }
-          return false;
-        },
-      },
-      {
-        key: "kredence_reels_sync_v1",
-        apply: (target) => {
-          const existingKeys = new Set(target.reels.map((reel) => reel.id || reel.link));
-          const missing = DEFAULT_SITE_CONTENT.reels.filter(
-            (reel) => !existingKeys.has(reel.id || reel.link),
-          );
-          if (missing.length > 0) {
-            target.reels = [...target.reels, ...missing];
-            return true;
-          }
-          return false;
-        },
-      },
-    ];
-
-    let updated = false;
-    for (const backfill of backfills) {
-      if (!localStorage.getItem(backfill.key)) {
-        if (backfill.apply(merged)) updated = true;
-        localStorage.setItem(backfill.key, "1");
-      }
-    }
-    if (updated) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-    }
-    return merged;
-  } catch {
-    return DEFAULT_SITE_CONTENT;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("kredence-content-update"));
   }
 }
 
 export function saveSiteContent(content: SiteContent): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(content));
+  serverCachedContent = content;
+  if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("kredence-content-update"));
-    return true;
-  } catch (err) {
-    console.error("Failed to save content to localStorage", err);
-    window.dispatchEvent(new CustomEvent("kredence-storage-error", { detail: err }));
-    return false;
   }
+  return true;
 }
 
 export function resetSiteContentToDefaults(): SiteContent {
-  saveSiteContent(DEFAULT_SITE_CONTENT);
-  return DEFAULT_SITE_CONTENT;
+  return serverCachedContent ?? DEFAULT_SITE_CONTENT;
 }
 
 export function useSiteContent() {
@@ -898,48 +794,44 @@ export function useSiteContent() {
     () => serverCachedContent ?? DEFAULT_SITE_CONTENT,
   );
   const [isLoaded, setIsLoaded] = useState(() => serverCachedContent !== null);
-  const [storageSource, setStorageSource] = useState<"mongodb" | "local">(
-    () => (serverCachedSource === "mongodb" ? "mongodb" : "local"),
-  );
   const [backendStatus, setBackendStatus] = useState<MongoBackendStatus | null>(
     () => serverCachedStatus,
   );
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
 
-    if (serverCachedSource !== "mongodb") {
-      setContent(getStoredSiteContent());
+    if (serverCachedContent) {
+      setContent(serverCachedContent);
+      setIsLoaded(true);
     }
-    setIsLoaded(true);
 
     void getSiteContentFn()
       .then((res) => {
         if (!active) return;
         setBackendStatus(res.status);
-        if (res.source === "mongodb") {
-          setServerSiteContentCache(res);
-          setStorageSource("mongodb");
-          setContent(res.content);
-        } else {
-          setStorageSource("local");
-        }
+        setServerSiteContentCache(res);
+        setContent(res.content);
+        setIsLoaded(true);
+        setError(null);
       })
-      .catch(() => {
-        // Keep local cache seamlessly when backend is unreachable
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Failed to fetch site content from MongoDB.");
       });
 
     const onUpdate = () => {
-      setContent(getStoredSiteContent());
+      if (serverCachedContent) {
+        setContent(serverCachedContent);
+      }
     };
 
     window.addEventListener("kredence-content-update", onUpdate);
-    window.addEventListener("storage", onUpdate);
 
     return () => {
       active = false;
       window.removeEventListener("kredence-content-update", onUpdate);
-      window.removeEventListener("storage", onUpdate);
     };
   }, []);
 
@@ -954,8 +846,9 @@ export function useSiteContent() {
   return {
     content,
     isLoaded,
-    storageSource,
+    storageSource: "mongodb" as const,
     backendStatus,
+    error,
     updateContent,
     resetToDefaults: () => {
       const def = resetSiteContentToDefaults();

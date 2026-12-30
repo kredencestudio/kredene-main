@@ -8,7 +8,15 @@ import { loadEnv } from "vite";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 const localEnv = loadEnv(process.env["NODE_ENV"] ?? "development", process.cwd(), "");
-for (const key of ["ADMIN_PASSWORD", "ADMIN_SESSION_SECRET", "MONGODB_URI", "MONGODB_DB"] as const) {
+for (const key of [
+  "ADMIN_PASSWORD",
+  "ADMIN_SESSION_SECRET",
+  "MONGODB_URI",
+  "MONGODB_DB",
+  "CLOUDINARY_CLOUD_NAME",
+  "CLOUDINARY_API_KEY",
+  "CLOUDINARY_API_SECRET",
+] as const) {
   const val = localEnv[key];
   if (val) {
     process.env[key] = val;

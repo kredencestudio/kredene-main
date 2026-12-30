@@ -7,12 +7,14 @@ export function Reveal({
   className,
   delay = 0,
   rotate = -1,
+  immediate = false,
   as: Tag = "div",
 }: {
   children: ReactNode;
   className?: string;
   delay?: number;
   rotate?: number;
+  immediate?: boolean;
   as?: "div" | "section" | "li" | "span";
 }) {
   const ref = useRef<HTMLElement | null>(null);
@@ -20,6 +22,7 @@ export function Reveal({
   const [fromAbove, setFromAbove] = useState(false);
 
   useEffect(() => {
+    if (immediate) return;
     const el = ref.current;
     if (!el) return;
     const io = new IntersectionObserver(
@@ -36,18 +39,27 @@ export function Reveal({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [immediate]);
 
   return createElement(
     Tag,
     {
-      ref,
-      className: cn("reveal", inView && "is-in", className),
-      style: {
-        transitionDelay: inView ? `${Math.min(delay, 220)}ms` : "0ms",
-        ["--reveal-rot" as string]: `${fromAbove ? -rotate : rotate}deg`,
-        ["--reveal-y" as string]: fromAbove ? "-24px" : "28px",
-      },
+      ref: immediate ? undefined : ref,
+      className: cn(
+        immediate ? "hero-enter" : "reveal",
+        !immediate && inView && "is-in",
+        className,
+      ),
+      style: immediate
+        ? {
+            animationDelay: `${Math.min(delay, 220)}ms`,
+            ["--hero-y" as string]: "14px",
+          }
+        : {
+            transitionDelay: inView ? `${Math.min(delay, 220)}ms` : "0ms",
+            ["--reveal-rot" as string]: `${fromAbove ? -rotate : rotate}deg`,
+            ["--reveal-y" as string]: fromAbove ? "-20px" : "24px",
+          },
     },
     children,
   );
@@ -72,19 +84,22 @@ export function useCursorParallax(strength = 24) {
 export function AppleText({
   text,
   className,
-  staggerMs = 45,
+  staggerMs = 28,
   initialDelay = 0,
+  immediate = false,
 }: {
   text: string;
   className?: string;
   staggerMs?: number;
   initialDelay?: number;
+  immediate?: boolean;
 }) {
   const ref = useRef<HTMLSpanElement | null>(null);
   const [inView, setInView] = useState(false);
   const [fromAbove, setFromAbove] = useState(false);
 
   useEffect(() => {
+    if (immediate) return;
     const el = ref.current;
     if (!el) return;
     const io = new IntersectionObserver(
@@ -101,20 +116,29 @@ export function AppleText({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [immediate]);
 
   const words = text.trim() ? text.trim().split(/\s+/) : [];
 
   return (
-    <span ref={ref} className={cn("inline", className)}>
+    <span ref={immediate ? undefined : ref} className={cn("inline", className)}>
       {words.map((word, i) => (
         <span key={`${word}-${i}`} className="apple-word-mask">
           <span
-            className={cn("apple-word", inView && "is-in")}
-            style={{
-              transitionDelay: inView ? `${initialDelay + Math.min(i * staggerMs, 480)}ms` : "0ms",
-              ["--apple-y" as string]: fromAbove ? "-110%" : "110%",
-            }}
+            className={cn(
+              immediate ? "apple-word-enter" : "apple-word",
+              !immediate && inView && "is-in",
+            )}
+            style={
+              immediate
+                ? { animationDelay: `${initialDelay + Math.min(i * staggerMs, 220)}ms` }
+                : {
+                    transitionDelay: inView
+                      ? `${initialDelay + Math.min(i * staggerMs, 220)}ms`
+                      : "0ms",
+                    ["--apple-y" as string]: fromAbove ? "-110%" : "110%",
+                  }
+            }
           >
             {word}
             {i < words.length - 1 ? "\u00A0" : ""}
@@ -264,7 +288,12 @@ export function DoodleArrow({ className }: { className?: string }) {
         strokeWidth="3"
         strokeLinecap="round"
       />
-      <path d="M96 4c8 4 14 8 16 10-6 3-11 8-14 14" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <path
+        d="M96 4c8 4 14 8 16 10-6 3-11 8-14 14"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

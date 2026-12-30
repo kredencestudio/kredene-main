@@ -352,7 +352,7 @@ export function FinalCTA() {
               11
             </span>
             <span className="font-mono text-charcoal/80 text-xs font-bold tracking-[0.26em] uppercase">
-              Contact · Let&apos;s Talk
+              {finalCta.eyebrow || "Contact · Let's Talk"}
             </span>
           </Reveal>
 
@@ -374,6 +374,7 @@ export function FinalCTA() {
             <div className="flex flex-wrap items-center gap-2.5">
               <a
                 href={`mailto:${contact.email}`}
+                data-cursor="Send email"
                 className="sticker font-mono text-charcoal inline-flex items-center gap-2 px-4 py-2.5 text-[11px] tracking-[0.16em] uppercase"
               >
                 <Mail className="text-teal size-4" />
@@ -383,6 +384,7 @@ export function FinalCTA() {
                 type="button"
                 onClick={() => copyValue("email", contact.email)}
                 aria-label="Copy email address"
+                data-cursor="Copy email"
                 className="border-charcoal bg-paper/90 text-charcoal hover:bg-charcoal hover:text-paper font-mono inline-flex cursor-pointer items-center gap-1.5 border-2 px-3 py-2.5 text-[10px] font-bold tracking-[0.18em] uppercase transition-colors"
               >
                 {copiedField === "email" ? (
@@ -400,6 +402,7 @@ export function FinalCTA() {
             <div className="flex flex-wrap items-center gap-2.5">
               <a
                 href={`tel:${contact.phone}`}
+                data-cursor="Call us"
                 className="sticker font-mono text-charcoal inline-flex items-center gap-2 px-4 py-2.5 text-[11px] tracking-[0.16em] uppercase"
               >
                 <Phone className="text-teal size-4" />
@@ -409,6 +412,7 @@ export function FinalCTA() {
                 type="button"
                 onClick={() => copyValue("phone", contact.phone)}
                 aria-label="Copy phone number"
+                data-cursor="Copy number"
                 className="border-charcoal bg-paper/90 text-charcoal hover:bg-charcoal hover:text-paper font-mono inline-flex cursor-pointer items-center gap-1.5 border-2 px-3 py-2.5 text-[10px] font-bold tracking-[0.18em] uppercase transition-colors"
               >
                 {copiedField === "phone" ? (
@@ -455,10 +459,10 @@ export function FinalCTA() {
           <div className="tape border-charcoal bg-paper grid-lines-light border-2 p-6 shadow-lift sm:p-8">
             <div className="border-charcoal/15 mb-5 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
               <span className="font-mono text-charcoal text-xs font-bold tracking-[0.2em] uppercase">
-                Quick Brief · 30 Sec
+                {finalCta.briefTitle || "Quick Brief · 30 Sec"}
               </span>
               <span className="bg-teal/25 text-charcoal font-mono px-2 py-0.5 text-[10px] font-bold tracking-[0.18em] uppercase">
-                Est. Mumbai
+                {finalCta.locationTag || "Est. Mumbai"}
               </span>
             </div>
 
@@ -467,7 +471,10 @@ export function FinalCTA() {
                 1. What are we building?
               </p>
               <div className="flex flex-wrap gap-2">
-                {BRIEF_SCOPES.map((scope) => {
+                {(finalCta.briefScopes && finalCta.briefScopes.length > 0
+                  ? finalCta.briefScopes
+                  : BRIEF_SCOPES
+                ).map((scope) => {
                   const isPicked = selectedScopes.includes(scope);
                   return (
                     <button
@@ -589,7 +596,7 @@ export function Footer() {
                   {footer.brandName || "KREDENCE"}
                 </span>
                 <span className="font-mono text-charcoal/55 text-[9px] tracking-[0.24em] uppercase">
-                  Creative Studio · Mumbai
+                  {footer.locationNote || "Creative Studio · Mumbai"}
                 </span>
               </div>
             </div>
@@ -645,6 +652,13 @@ export function Footer() {
                           href={target.href}
                           target={target.external ? "_blank" : undefined}
                           rel={target.external ? "noopener noreferrer" : undefined}
+                          data-cursor={
+                            target.href.startsWith("mailto:")
+                              ? "Send email"
+                              : target.href.startsWith("tel:")
+                                ? "Call us"
+                                : undefined
+                          }
                           className="nav-link text-charcoal/85 hover:text-charcoal inline-block text-sm"
                         >
                           {x}
@@ -666,6 +680,7 @@ export function Footer() {
           <div className="flex flex-wrap items-center gap-4 font-mono text-[10px] tracking-[0.2em] uppercase">
             <a
               href={`mailto:${contact.email}`}
+              data-cursor="Send email"
               className="text-charcoal/70 hover:text-teal transition-colors"
             >
               {contact.email}
@@ -673,6 +688,7 @@ export function Footer() {
             <span className="text-charcoal/30">·</span>
             <a
               href={`tel:${contact.phone}`}
+              data-cursor="Call us"
               className="text-charcoal/70 hover:text-teal transition-colors"
             >
               {contact.phone}
