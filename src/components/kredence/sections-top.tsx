@@ -394,6 +394,7 @@ export function Hero() {
                     label="Photo"
                     image={hero.photoImage}
                     alt={hero.photoTag || "Studio photo"}
+                    eager
                     className="h-20 sm:h-28 lg:h-32"
                   />
                   <p className="font-mono text-charcoal/65 mt-1 truncate text-[8px] tracking-widest uppercase sm:mt-1.5 sm:text-[10px]">
@@ -414,6 +415,7 @@ export function Hero() {
                       label="Reel"
                       image={hero.reelImage}
                       alt={hero.reelTag || "Reel preview"}
+                      eager
                       className="h-20 sm:h-28 lg:h-32"
                     />
                     <span className="bg-teal text-charcoal border-charcoal absolute right-1.5 bottom-1.5 grid size-5 place-items-center border sm:right-2 sm:bottom-2 sm:size-6">

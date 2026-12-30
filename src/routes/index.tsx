@@ -13,6 +13,13 @@ import { Process, Testimonials, FinalCTA, Footer } from "@/components/kredence/s
 import { KredenceCursorLoader } from "@/components/kredence/kredence-cursor";
 import { getSiteContentFn } from "@/lib/content-api";
 import { setServerSiteContentCache } from "@/lib/content-store";
+import {
+  buildStudioJsonLd,
+  joinOriginUrl,
+  OG_IMAGE_PATH,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
+} from "@/lib/seo";
 
 function BackendDisconnectedScreen({
   message,
@@ -61,24 +68,48 @@ export const Route = createFileRoute("/")({
       onRetry={reset}
     />
   ),
-  head: () => ({
-    meta: [
-      { title: "Kredence — Multidisciplinary Creative Studio" },
-      {
-        name: "description",
-        content:
-          "Kredence is a creative studio for branding, logo design, video editing, content, web design and marketing campaigns.",
-      },
-      { property: "og:title", content: "Kredence — Multidisciplinary Creative Studio" },
-      {
-        property: "og:description",
-        content:
-          "Branding, digital, content, video editing and marketing — built in-house by Kredence.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const origin = loaderData?.origin || "";
+    const hasContent = Boolean(loaderData && loaderData.ok);
+    const content = loaderData && loaderData.ok ? loaderData.content : null;
+    const brandName = content?.nav.brandName
+      ? content.nav.brandName.charAt(0).toUpperCase() + content.nav.brandName.slice(1)
+      : "Kredence";
+    const title = content ? `${brandName} — Multidisciplinary Creative Studio` : SITE_TITLE;
+    const description = content?.footer.summary || content?.contact.tagline || SITE_DESCRIPTION;
+    const pageUrl = origin ? `${origin.replace(/\/+$/, "")}/` : "";
+    const ogImageUrl = origin ? joinOriginUrl(origin, OG_IMAGE_PATH) : OG_IMAGE_PATH;
+
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { name: "robots", content: hasContent ? "index, follow" : "noindex, nofollow" },
+        { property: "og:site_name", content: brandName },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        ...(pageUrl ? [{ property: "og:url", content: pageUrl }] : []),
+        { property: "og:image", content: ogImageUrl },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: `${brandName} — Multidisciplinary Creative Studio` },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: ogImageUrl },
+      ],
+      links: pageUrl ? [{ rel: "canonical", href: pageUrl }] : [],
+      scripts: content
+        ? [
+            {
+              type: "application/ld+json",
+              children: buildStudioJsonLd(content, origin),
+            },
+          ]
+        : [],
+    };
+  },
 });
 
 function Index() {

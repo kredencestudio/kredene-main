@@ -274,6 +274,8 @@ export function Websites() {
                               src={s.image}
                               alt=""
                               aria-hidden="true"
+                              loading="lazy"
+                              decoding="async"
                               className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-12 grayscale transition-opacity duration-300 group-hover:opacity-25"
                             />
                           )}
@@ -520,6 +522,8 @@ export function Graphics() {
                           <img
                             src={graphic.image}
                             alt={graphic.title}
+                            loading="lazy"
+                            decoding="async"
                             onLoad={(e) => {
                               const { naturalWidth, naturalHeight } = e.currentTarget;
                               if (naturalWidth > 0 && naturalHeight > 0) {
@@ -1289,6 +1293,8 @@ export function Logos() {
                       key={`${activeKey}-${surface}`}
                       src={activeLogo.image}
                       alt={activeLogo.name}
+                      loading="lazy"
+                      decoding="async"
                       onError={() => setBrokenIds((prev) => ({ ...prev, [activeKey]: true }))}
                       style={{
                         transform: `scale(${zoom})`,
@@ -1352,6 +1358,8 @@ export function Logos() {
                             src={l.image}
                             alt=""
                             aria-hidden="true"
+                            loading="lazy"
+                            decoding="async"
                             onError={() => setBrokenIds((prev) => ({ ...prev, [itemKey]: true }))}
                             className={cn(
                               "max-h-full max-w-full object-contain mix-blend-multiply transition-all duration-200",

@@ -54,6 +54,55 @@ function jsonResponse(payload: unknown, status = 200): Response {
   });
 }
 
+async function handleSeoRequest(request: Request): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+
+  if (url.pathname === "/sitemap.xml") {
+    const { resolveSiteOrigin } = await import("./lib/content.server");
+    const origin = resolveSiteOrigin(request) || url.origin;
+    const lastmod = new Date().toISOString().slice(0, 10);
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${origin.replace(/\/+$/, "")}/</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
+`;
+    return new Response(xml, {
+      status: 200,
+      headers: {
+        "content-type": "application/xml; charset=utf-8",
+        "cache-control": "public, max-age=3600",
+      },
+    });
+  }
+
+  if (url.pathname === "/robots.txt") {
+    const { resolveSiteOrigin } = await import("./lib/content.server");
+    const origin = resolveSiteOrigin(request) || url.origin;
+    const body = `User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: ${origin.replace(/\/+$/, "")}/sitemap.xml
+`;
+    return new Response(body, {
+      status: 200,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "public, max-age=3600",
+      },
+    });
+  }
+
+  return null;
+}
+
 async function handleApiRequest(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/")) return null;
@@ -72,7 +121,7 @@ async function handleApiRequest(request: Request): Promise<Response | null> {
     const { getSiteContentServer, saveSiteContentServer } = await import("./lib/content.server");
     if (request.method === "GET") {
       try {
-        const data = await getSiteContentServer();
+        const data = await getSiteContentServer(request);
         return jsonResponse(data, data.ok ? 200 : 503);
       } catch (err) {
         return jsonResponse(
@@ -126,6 +175,9 @@ export default {
       (globalThis as Record<string, unknown>)["__kredenceRuntimeEnv"] = env;
     }
     try {
+      const seoRes = await handleSeoRequest(request);
+      if (seoRes) return seoRes;
+
       const apiRes = await handleApiRequest(request);
       if (apiRes) return apiRes;
 

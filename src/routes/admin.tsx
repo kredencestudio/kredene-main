@@ -99,7 +99,13 @@ export const Route = createFileRoute("/admin")({
     </div>
   ),
   head: () => ({
-    meta: [{ title: "Kredence Studio — Complete Admin Content Manager" }],
+    meta: [
+      { title: "Kredence Studio — Complete Admin Content Manager" },
+      { name: "description", content: "Private studio content manager for Kredence." },
+      { name: "robots", content: "noindex, nofollow" },
+      { property: "og:title", content: "Kredence Studio — Admin" },
+      { property: "og:description", content: "Private studio content manager for Kredence." },
+    ],
   }),
 });
 

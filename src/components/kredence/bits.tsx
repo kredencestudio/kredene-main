@@ -345,6 +345,7 @@ export function PlaceholderBlock({
   image,
   alt,
   imageClassName,
+  eager = false,
 }: {
   label: string;
   className?: string | undefined;
@@ -352,6 +353,7 @@ export function PlaceholderBlock({
   image?: string | undefined;
   alt?: string | undefined;
   imageClassName?: string | undefined;
+  eager?: boolean | undefined;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImage = Boolean(image) && failedSrc !== image;
@@ -368,6 +370,8 @@ export function PlaceholderBlock({
         <img
           src={image}
           alt={alt ?? label}
+          loading={eager ? "eager" : "lazy"}
+          decoding={eager ? "sync" : "async"}
           onError={() => setFailedSrc(image)}
           className={cn("h-full w-full object-cover", imageClassName)}
         />

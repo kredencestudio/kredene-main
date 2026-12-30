@@ -28,3 +28,4 @@ jobs:
           echo "Pinging $TARGET"
           curl -fsS --retry 2 --max-time 60 "$TARGET"
           echo ""
+

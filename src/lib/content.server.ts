@@ -1,4 +1,5 @@
-import { checkAdminAuthFromRequest } from "./admin-auth.server";
+import { getRequestHeader, getRequestProtocol } from "@tanstack/react-start/server";
+import { checkAdminAuthFromRequest, readServerEnv } from "./admin-auth.server";
 import {
   DEFAULT_SITE_CONTENT,
   mergeSiteContentWithDefaults,
@@ -30,27 +31,63 @@ function isValidSiteContentPayload(raw: unknown): raw is Partial<SiteContent> {
   return REQUIRED_KEYS.every((key) => record[key] !== undefined && record[key] !== null);
 }
 
+export function resolveSiteOrigin(request?: Request): string {
+  const configured = readServerEnv("SITE_URL").trim().replace(/\/+$/, "");
+  if (configured) return configured;
+
+  if (request) {
+    const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const fwdProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    if (fwdHost) {
+      return `${fwdProto || "https"}://${fwdHost}`;
+    }
+    try {
+      return new URL(request.url).origin;
+    } catch {
+      return "";
+    }
+  }
+
+  try {
+    const host = (getRequestHeader("x-forwarded-host") || getRequestHeader("host"))
+      ?.split(",")[0]
+      ?.trim();
+    if (host) {
+      const proto =
+        getRequestHeader("x-forwarded-proto")?.split(",")[0]?.trim() || getRequestProtocol();
+      return `${proto}://${host}`;
+    }
+  } catch {
+    // Request context unavailable outside HTTP handler
+  }
+  return "";
+}
+
 export type SiteContentServerResult =
   | {
       ok: true;
       content: SiteContent;
       source: "mongodb";
+      origin: string;
       updatedAt: string | null;
       status: MongoBackendStatus;
     }
   | {
       ok: false;
       source: "disconnected";
+      origin: string;
       error: string;
       status: MongoBackendStatus;
     };
 
-export async function getSiteContentServer(): Promise<SiteContentServerResult> {
+export async function getSiteContentServer(request?: Request): Promise<SiteContentServerResult> {
+  const origin = resolveSiteOrigin(request);
   const { collection, status } = await getSiteContentCollection();
   if (!collection) {
     return {
       ok: false,
       source: "disconnected",
+      origin,
       error:
         status.error || "MongoDB is not connected. Set MONGODB_URI and ensure MongoDB is running.",
       status,
@@ -63,6 +100,7 @@ export async function getSiteContentServer(): Promise<SiteContentServerResult> {
       return {
         ok: false,
         source: "disconnected",
+        origin,
         error: 'Site content document "studio_main" not found in MongoDB.',
         status,
       };
@@ -80,6 +118,7 @@ export async function getSiteContentServer(): Promise<SiteContentServerResult> {
       ok: true,
       content: merged,
       source: "mongodb",
+      origin,
       updatedAt: updatedIso,
       status,
     };
@@ -87,6 +126,7 @@ export async function getSiteContentServer(): Promise<SiteContentServerResult> {
     return {
       ok: false,
       source: "disconnected",
+      origin,
       error: err instanceof Error ? err.message : "Failed to fetch site content from MongoDB.",
       status: {
         ...status,

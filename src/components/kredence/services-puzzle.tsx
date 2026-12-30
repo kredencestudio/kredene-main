@@ -492,6 +492,8 @@ export function Services() {
                     src="/logo_white.png"
                     alt={brand}
                     draggable={false}
+                    loading="lazy"
+                    decoding="async"
                     className="relative h-auto w-[78%] max-w-[16rem] object-contain select-none"
                   />
                 </span>
@@ -595,6 +597,8 @@ export function Services() {
                   src="/logo_white.png"
                   alt={brand}
                   draggable={false}
+                  loading="lazy"
+                  decoding="async"
                   className="mx-auto h-auto w-56 max-w-[78%] object-contain select-none"
                 />
                 <p className="font-mono text-teal mt-2.5 text-center text-[10px] font-bold tracking-[0.2em] uppercase">

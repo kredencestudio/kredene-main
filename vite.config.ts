@@ -16,6 +16,7 @@ for (const key of [
   "CLOUDINARY_CLOUD_NAME",
   "CLOUDINARY_API_KEY",
   "CLOUDINARY_API_SECRET",
+  "SITE_URL",
 ] as const) {
   const val = localEnv[key];
   if (val) {
