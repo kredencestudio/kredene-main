@@ -254,6 +254,7 @@ export function Websites() {
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
+                              data-cursor="Open live site"
                               className="bg-teal text-charcoal font-mono group inline-flex items-center gap-2 border-2 border-charcoal px-4 py-2 text-[11px] font-bold tracking-[0.18em] uppercase shadow-sticker transition-transform duration-200 hover:-translate-y-0.5"
                             >
                               Visit Website{" "}
@@ -267,6 +268,7 @@ export function Websites() {
                           onClick={() => setActiveIdx(i)}
                           onFocus={() => setActiveIdx(i)}
                           aria-label={`Expand ${s.name}`}
+                          data-cursor={`View ${s.name}`}
                           className="border-paper/20 bg-charcoal hover:border-teal group relative flex h-full w-full cursor-pointer items-center justify-between overflow-hidden border-2 px-4 py-3.5 text-left transition-colors duration-300 focus:outline-none lg:flex-col lg:px-3 lg:py-5"
                         >
                           {s.image && (
@@ -346,6 +348,7 @@ export function Websites() {
 
               <a
                 href="#contact"
+                data-cursor="Start a site"
                 className="bg-paper text-charcoal font-mono group inline-flex items-center gap-2 border-2 border-transparent px-4 py-2 text-[11px] tracking-[0.2em] uppercase transition-colors hover:bg-teal"
               >
                 Need a site built?{" "}
@@ -569,6 +572,7 @@ export function Graphics() {
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
+                          data-cursor="View on IG"
                           className="border-charcoal/20 bg-white/75 text-charcoal hover:border-teal hover:bg-teal font-mono inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-[10px] font-bold tracking-wider uppercase transition-colors"
                         >
                           Instagram <ArrowUpRight className="size-3" />
@@ -627,6 +631,7 @@ export function Graphics() {
                   type="button"
                   onClick={() => setIsPaused((p) => !p)}
                   aria-label={isPaused ? "Resume carousel" : "Pause carousel"}
+                  data-cursor={isPaused ? "Resume flow" : "Pause flow"}
                   className="border-charcoal/15 text-charcoal/75 hover:border-teal hover:text-charcoal font-mono inline-flex cursor-pointer items-center gap-1.5 rounded-full border bg-white/75 px-2.5 py-1 text-[10px] tracking-wider uppercase transition-colors"
                 >
                   {isPaused ? (
@@ -831,6 +836,7 @@ export function Videos() {
                       href={activeReel.link}
                       target="_blank"
                       rel="noopener noreferrer"
+                      data-cursor="Watch reel"
                       className="bg-charcoal text-paper hover:bg-teal hover:text-charcoal font-mono inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[10px] font-bold tracking-[0.18em] uppercase transition-colors"
                     >
                       Open Reel <ArrowUpRight className="size-3.5" />
@@ -888,6 +894,7 @@ export function Videos() {
                         <button
                           type="button"
                           onClick={() => selectReel(globalIdx)}
+                          data-cursor={isCurrent ? "Now playing" : "Play reel"}
                           className="group flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left transition-colors focus:outline-none"
                         >
                           <div className="flex min-w-0 items-center gap-4 sm:gap-6">
@@ -1197,6 +1204,7 @@ export function Logos() {
                           key={mode}
                           type="button"
                           onClick={() => setSurface(mode)}
+                          data-cursor={`${surfaceMeta[mode].label} view`}
                           className={cn(
                             "font-mono cursor-pointer px-2.5 py-1 text-[10px] font-bold tracking-[0.16em] uppercase transition-colors",
                             surface === mode
@@ -1227,6 +1235,7 @@ export function Logos() {
                   aria-label={
                     zoom > 1 ? "Click to reset logo zoom" : "Click to zoom into logo mark"
                   }
+                  data-cursor={zoom > 1 ? "Reset zoom" : "Zoom to inspect"}
                   className={cn(
                     "border-charcoal/20 relative flex min-h-[20rem] flex-1 items-center justify-center overflow-hidden border-2 p-8 transition-colors duration-300 select-none focus:outline-none sm:min-h-[23rem]",
                     zoom > 1 ? "cursor-zoom-out" : "cursor-zoom-in",
@@ -1346,6 +1355,7 @@ export function Logos() {
                         onClick={() => selectMark(i)}
                         title={l.name}
                         aria-label={`Inspect ${l.name}`}
+                        data-cursor={`Inspect ${l.name}`}
                         className={cn(
                           "group relative grid size-12 cursor-pointer place-items-center border-2 p-1.5 transition-all duration-200 focus:outline-none sm:size-16",
                           isCurrent
@@ -1683,6 +1693,7 @@ export function Brands() {
 
             <a
               href="#contact"
+              data-cursor="Join the wall"
               className="sticker font-mono text-charcoal group inline-flex items-center gap-2 px-4 py-2 text-[11px] tracking-[0.2em] uppercase"
             >
               <span>Put yours here</span>
@@ -1763,6 +1774,7 @@ export function Industries() {
                   onFocus={() => setHoveredIdx(i)}
                   onBlur={() => setHoveredIdx(null)}
                   onClick={() => setPinnedIdx((prev) => (prev === i ? null : i))}
+                  data-cursor={isActive ? "Clear focus" : "Focus niche"}
                   style={{
                     transform: isActive
                       ? "translate3d(0, -4px, 0) rotate(0deg)"
@@ -1810,6 +1822,7 @@ export function Industries() {
           <Reveal delay={industries.length * 35} rotate={0}>
             <a
               href="#contact"
+              data-cursor="Pitch your niche"
               className="border-teal/60 bg-teal/10 text-paper hover:border-paper hover:bg-teal hover:text-charcoal group flex h-full flex-col justify-between border-2 border-dashed px-5 py-4 transition-all duration-250 hover:-translate-y-1"
             >
               <div className="flex items-center justify-between gap-2">

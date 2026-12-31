@@ -77,6 +77,7 @@ export function Process() {
                 onMouseEnter={() => setOpen(i)}
                 onFocus={() => setOpen(i)}
                 tabIndex={0}
+                data-cursor={`Phase ${s.n}`}
                 className={cn(
                   "bg-card border-charcoal/20 relative h-full cursor-default border p-5 shadow-paper transition-all duration-400 hover:-translate-y-2 hover:rotate-0 hover:shadow-lift",
                   open === i && "border-teal",
@@ -189,6 +190,7 @@ export function Testimonials() {
                   <article
                     key={c.id || `${c.n}-${i}`}
                     onClick={!isCenter ? () => setActiveIdx(i) : undefined}
+                    data-cursor={!isCenter ? "Read review" : undefined}
                     style={{
                       transform: `translate3d(calc(-50% + ${translatePercent}%), -50%, 0) scale(${scale})`,
                       zIndex,
@@ -434,6 +436,7 @@ export function FinalCTA() {
                     href={contact.instagram}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-cursor="Follow on IG"
                     className="border-charcoal/40 bg-paper/75 text-charcoal hover:border-charcoal hover:bg-paper font-mono inline-flex items-center gap-1.5 border px-3 py-1.5 text-[10px] font-bold tracking-[0.18em] uppercase transition-colors"
                   >
                     Instagram <ArrowUpRight className="size-3" />
@@ -444,6 +447,7 @@ export function FinalCTA() {
                     href={contact.linkedin}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-cursor="Connect on LI"
                     className="border-charcoal/40 bg-paper/75 text-charcoal hover:border-charcoal hover:bg-paper font-mono inline-flex items-center gap-1.5 border px-3 py-1.5 text-[10px] font-bold tracking-[0.18em] uppercase transition-colors"
                   >
                     LinkedIn <ArrowUpRight className="size-3" />
@@ -481,6 +485,7 @@ export function FinalCTA() {
                       key={scope}
                       type="button"
                       onClick={() => toggleScope(scope)}
+                      data-cursor={isPicked ? "Remove scope" : "Add scope"}
                       className={cn(
                         "font-mono cursor-pointer border-2 px-3 py-1.5 text-[10px] font-bold tracking-[0.16em] uppercase transition-all",
                         isPicked
@@ -534,6 +539,7 @@ export function FinalCTA() {
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <a
                 href={mailtoHref}
+                data-cursor="Draft email"
                 className="bg-charcoal text-paper font-mono group inline-flex flex-1 items-center justify-center gap-2 border-2 border-charcoal px-5 py-3.5 text-[11px] font-bold tracking-[0.18em] uppercase transition-colors hover:bg-teal hover:text-charcoal"
               >
                 <Mail className="size-4" />
@@ -545,6 +551,7 @@ export function FinalCTA() {
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
+                data-cursor="Chat live"
                 className="bg-teal text-charcoal font-mono inline-flex flex-1 items-center justify-center gap-2 border-2 border-charcoal px-5 py-3.5 text-[11px] font-bold tracking-[0.18em] uppercase shadow-sticker transition-transform duration-200 hover:-translate-y-0.5"
               >
                 <MessageCircle className="size-4" />
@@ -611,6 +618,7 @@ export function Footer() {
                   href={contact.instagram}
                   target="_blank"
                   rel="noopener noreferrer"
+                  data-cursor="Follow on IG"
                   className="border-charcoal/25 bg-card text-charcoal hover:border-charcoal hover:bg-teal font-mono inline-flex items-center gap-1 border px-2.5 py-1.5 text-[10px] font-bold tracking-[0.16em] uppercase transition-colors"
                 >
                   Instagram <ArrowUpRight className="size-3" />
@@ -621,6 +629,7 @@ export function Footer() {
                   href={contact.linkedin}
                   target="_blank"
                   rel="noopener noreferrer"
+                  data-cursor="Connect on LI"
                   className="border-charcoal/25 bg-card text-charcoal hover:border-charcoal hover:bg-teal font-mono inline-flex items-center gap-1 border px-2.5 py-1.5 text-[10px] font-bold tracking-[0.16em] uppercase transition-colors"
                 >
                   LinkedIn <ArrowUpRight className="size-3" />
@@ -628,6 +637,7 @@ export function Footer() {
               )}
               <a
                 href="#top"
+                data-cursor="Back to top"
                 className="border-charcoal/25 bg-paper-dim text-charcoal hover:border-charcoal hover:bg-charcoal hover:text-paper font-mono inline-flex items-center gap-1 border px-2.5 py-1.5 text-[10px] font-bold tracking-[0.16em] uppercase transition-colors"
               >
                 Top <ArrowUp className="size-3" />
@@ -656,7 +666,7 @@ export function Footer() {
                             target.href.startsWith("mailto:")
                               ? "Send email"
                               : target.href.startsWith("tel:")
-                                ? "Call us"
+                                ? "ring ring"
                                 : undefined
                           }
                           className="nav-link text-charcoal/85 hover:text-charcoal inline-block text-sm"
@@ -696,6 +706,7 @@ export function Footer() {
             <span className="text-charcoal/30">|</span>
             <a
               href="/admin"
+              data-cursor="Open studio CMS"
               className="border-teal/50 bg-teal/10 text-teal hover:bg-teal hover:text-charcoal border px-2.5 py-1 transition-colors"
             >
               ⚙ Admin Manager

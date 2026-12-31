@@ -57,7 +57,7 @@ export function Nav() {
   return (
     <header className="bg-paper/95 md:bg-paper/85 border-charcoal/15 sticky top-0 z-50 border-b md:backdrop-blur-md">
       <nav className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-4">
-        <a href="#top" className="group flex items-center gap-2">
+        <a href="#top" data-cursor="Back to top" className="group flex items-center gap-2">
           <span className="font-display text-charcoal text-2xl tracking-tight">
             {nav.brandName || "KREDENCE"}
           </span>
@@ -67,6 +67,7 @@ export function Nav() {
             <li key={item.label}>
               <a
                 href={item.href}
+                data-cursor={`Go to ${item.label}`}
                 className="nav-link font-mono text-charcoal text-xs tracking-[0.2em] uppercase"
               >
                 {item.label}
@@ -76,6 +77,7 @@ export function Nav() {
         </ul>
         <a
           href={nav.ctaHref || "#contact"}
+          data-cursor="Start a project"
           className="bg-teal font-mono text-charcoal group inline-flex items-center gap-2 border-2 border-transparent px-4 py-2 text-xs tracking-[0.18em] uppercase transition-all duration-300 hover:border-charcoal hover:shadow-sticker"
         >
           {nav.ctaText || "Let's Talk"}
@@ -331,6 +333,7 @@ export function Hero() {
           <Reveal immediate delay={180} rotate={0} className="mt-9 flex flex-wrap items-center gap-4">
             <a
               href={hero.primaryCtaHref || "#work"}
+              data-cursor="Explore work"
               className="bg-charcoal text-paper font-mono group inline-flex items-center gap-3 px-6 py-4 text-xs tracking-[0.2em] uppercase transition-colors duration-300 hover:bg-teal hover:text-charcoal"
             >
               {hero.primaryCtaText || "See The Work"}
@@ -338,6 +341,7 @@ export function Hero() {
             </a>
             <a
               href={hero.secondaryCtaHref || "#services"}
+              data-cursor="See services"
               className="sticker font-mono text-charcoal inline-flex items-center gap-2 px-6 py-4 text-xs tracking-[0.2em] uppercase"
             >
               <Sparkles className="text-teal size-4" /> {hero.secondaryCtaText || "What We Do"}
