@@ -704,13 +704,13 @@ export function Footer() {
               {contact.phone}
             </a>
             <span className="text-charcoal/30">|</span>
-            <a
+            {/* <a 
               href="/admin"
               data-cursor="Open studio CMS"
               className="border-teal/50 bg-teal/10 text-teal hover:bg-teal hover:text-charcoal border px-2.5 py-1 transition-colors"
             >
               ⚙ Admin Manager
-            </a>
+            </a> */}
           </div>
         </div>
       </div>
